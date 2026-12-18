@@ -1,7 +1,9 @@
 // Animation: the frame loop, auto-rotation and the fly-to-a-place transition. Owns `auto` and `fly`.
 import {k,k0,getRot,setCamera,spin,zoomedIn,draw} from './view.js';
+import {t,onLang} from './i18n.js';
 let auto=true,fly=null;
-export function setAuto(v){auto=v;document.getElementById('brot').textContent=v?'Pause rotation':'Resume rotation'}
+export function setAuto(v){auto=v;document.getElementById('brot').textContent=t(v?'btn.pause':'btn.resume')}
+onLang(()=>setAuto(auto));setAuto(auto);
 export const toggleAuto=()=>setAuto(!auto);
 export function cancelFly(){fly=null}
 // Turns the globe to centre on ll=[lon,lat] and zooms to z times the base scale.

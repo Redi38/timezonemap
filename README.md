@@ -26,6 +26,10 @@ has its own link (`#currencies` opens the second one) and the browser's back but
 - **12 / 24-hour** display, pause/resume rotation, zoom buttons and touch support.
 - **Light and dark themes**, including a light-blue globe with pastel zones. Follows your system setting until you click
   the sun/moon button in the top right corner; it then remembers your choice.
+- **Languages:** English, Українська, Русский, Deutsch, Español and Français, chosen in the box in the top right corner (it
+  remembers your choice, and first follows your browser's language). Country and currency names, dates and month names come
+  from the browser, so they are translated too, and you can search a country by its name in your language. City names are
+  still shown as the city list has them (English).
 - A plain message is shown when JavaScript is turned off.
 
 ### Currencies map
@@ -66,6 +70,8 @@ docker compose up -d                              # http://localhost:8080
 | --- | --- |
 | `site/` | The web page: `index.html`, `style.css`, `js/` (one module per feature) and the data files |
 | `site/countries.js`, `site/cities.<hash>.json`, `site/currencies.<hash>.json`, `site/detail-N.<hash>.json` | Generated data. The hash in the name lets nginx cache them for a year |
+| `site/js/i18n.js`, `site/js/lang/*.js` | The languages: the texts of each one (`en.js` is the master list), plural forms, translated names |
+| `site/js/iso.js` | Generated: the ISO code of each country on the globe, so its name can be shown in the viewer's language |
 | `tools/` | Python scripts that generate that data |
 | `nginx/default.conf` | nginx config used by `docker-compose.yml` (gzip, cache headers) |
 
@@ -83,6 +89,7 @@ python3 tools/build_zones.py             # per-zone geometry -> site/countries.j
 python3 tools/build_zones.py --detail    # zoomed-in outlines -> site/detail-1/2.<hash>.json
 python3 tools/build_cities.py            # city search list   -> site/cities.<hash>.json
 python3 tools/build_currencies.py        # currency of each country, colours -> site/currencies.<hash>.json
+python3 tools/build_iso.py               # ISO code of each country (for translated names) -> site/js/iso.js
 ```
 
 Add `--check` to `build_zones.py` to report without writing. Per-country tweaks live in `tools/zone_settings.json`.
@@ -98,13 +105,19 @@ pip install -r requirements-dev.txt   # the tools' packages and ruff, at pinned 
 ruff format tools            # format the Python tools (settings in pyproject.toml)
 ruff format --check tools    # check only
 
-node --test tests/*.test.mjs  # daylight-saving logic in site/js/tz.js (Node 18 or newer)
+node --test tests/*.test.mjs  # daylight-saving logic in site/js/tz.js, and the language files (Node 18 or newer)
 python3 -m unittest discover tests  # borders in the zoomed-in data stay shared (about 30 s), currency data checks (needs shapely)
 ```
 
 `.editorconfig` covers the basics (UTF-8, LF, final newline) for any editor that supports it.
 
 </details>
+
+### Adding a language
+
+Copy `site/js/lang/en.js` to `<id>.js` and translate the values (keep the keys, the `{placeholders}` and the `<b>` markup; plural
+texts have `.one`/`.few`/`.many`/`.other` forms as the language needs them), then add the language to `LANGS` in
+`site/js/i18n.js`. `node --test tests/*.test.mjs` checks that nothing is missing.
 
 ## Data and credits
 

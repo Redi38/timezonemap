@@ -1,6 +1,7 @@
 // Search: finds a city (cities.json, fetched on first use) or a country, flies the globe to it and marks it. Owns `sel`.
 // On the Currencies map it finds countries and currencies (by name or code) instead of cities; a currency is lit up on the globe.
-import {F} from './zones.js';
+import {F,cname} from './zones.js';
+import {t,regionName,onLang} from './i18n.js';
 import {offOf,fo,clock,zoneName,nowDate} from './tz.js';
 import {ctx,proj,ctr,k,k0,vis,pathF,inF} from './view.js';
 import {setAuto,flyTo,cancelFly} from './anim.js';
@@ -8,13 +9,19 @@ import {DATA} from './data-files.js';
 import {pal} from './palette.js';
 import {daylight,sunWords} from './daylight.js';
 import {mode} from './mode.js';
-import {list,onLoad,pin,infoHtml,currencyHtml} from './money.js';
+import {list,onLoad,pin,infoHtml,currencyHtml,curName} from './money.js';
 const qEl=document.getElementById('q'),resEl=document.getElementById('res'),foundEl=document.getElementById('found');
-const nrm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ,'-]/g,' ').replace(/\s+/g,' ').trim();
+const nrm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^\p{L}\p{N} ,'-]/gu,' ').replace(/\s+/g,' ').trim();
 const CALIAS={usa:'United States of America',us:'United States of America','united states':'United States of America',america:'United States of America',uk:'United Kingdom',britain:'United Kingdom',england:'United Kingdom',china:"People's Republic of China",czechia:'Czech Republic',burma:'Myanmar','cote d\'ivoire':'Ivory Coast',holland:'Netherlands',russia:'Russia'};
 let cities=null,cityTried=false,cIdx=[],items=[],cur=-1,sel=null;const cbs=[];
-const cntIdx=F.map(f=>({kind:'country',n:f.properties.n,f,key:nrm(f.properties.n)}));
-let curIdx=[];onLoad(()=>{curIdx=list.map(c=>({kind:'currency',n:c.n,c,key:nrm(c.n),code:c.c.toLowerCase()}));if(qEl.value&&mode==='money')search()});
+// Countries and currencies are found by their name in the current language and by the English one (n: shown, en: English, key/alt: normalised).
+let cntIdx=[],curIdx=[];const lcc=new Map();
+const buildCnt=()=>{cntIdx=F.map(f=>({kind:'country',n:cname(f),en:f.properties.n,f,key:nrm(cname(f)),alt:nrm(f.properties.n)}))};
+const buildCur=()=>{curIdx=list?list.map(c=>({kind:'currency',n:curName(c),en:c.n,c,key:nrm(curName(c)),alt:nrm(c.n),code:c.c.toLowerCase()})):[]};
+buildCnt();onLoad(()=>{buildCur();if(qEl.value&&mode==='money')search()});
+// A city's country in the current language (cities.json has the English name), and its normalised form for the part after a comma.
+export const ccn=c=>regionName(c.cc)||c.cn;
+const ccKey=cc=>{let k=lcc.get(cc);if(k===undefined){k=nrm(regionName(cc)||'');lcc.set(cc,k)}return k};
 export function loadCities(){if(cityTried)return;cityTried=true;fetch(DATA['cities.json']).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
  cities=d;cIdx=d.c.map(r=>({kind:'city',n:r[0],cc:r[1],cn:d.k[r[1]]||r[1],ll:[r[3],r[2]],tz:r[4],pop:r[5],key:nrm(r[0]),alt:r[6]?nrm(r[6]):'',ckey:nrm(d.k[r[1]]||'')}));
  if(qEl.value)search();cbs.forEach(f=>f())}).catch(()=>{cityTried=false;cities=null})}
@@ -23,17 +30,17 @@ export function loadCities(){if(cityTried)return;cityTried=true;fetch(DATA['citi
 export const onCities=f=>{cbs.push(f)};
 export function findCities(text,n=6){if(!cities)return null;let q=nrm(text),cq='';if(q.includes(',')){[q,cq]=q.split(',').map(x=>x.trim())}
  if(!q)return[];const out=[];cityHits(q,cq,out);out.sort((a,b)=>a[0]-b[0]);return out.slice(0,n).map(x=>x[1])}
-function cityHits(q,cq,out){for(const c of cIdx){if(cq&&!c.ckey.includes(cq))continue;const sc=Math.min(score(c.key,q),c.alt?score(c.alt,q):9);if(sc<9)out.push([sc*2+1-Math.min(.9,Math.log10(c.pop+1)/8),c]);if(out.length>400)break}}
+function cityHits(q,cq,out){for(const c of cIdx){if(cq&&!c.ckey.includes(cq)&&!ccKey(c.cc).includes(cq))continue;const sc=Math.min(score(c.key,q),c.alt?score(c.alt,q):9);if(sc<9)out.push([sc*2+1-Math.min(.9,Math.log10(c.pop+1)/8),c]);if(out.length>400)break}}
 function score(key,q){return key===q?0:key.startsWith(q)?1:key.includes(' '+q)?2:key.includes(q)?3:9}
 function search(){let q=nrm(qEl.value),cq='';if(q.includes(',')){[q,cq]=q.split(',').map(x=>x.trim())}
  if(!q){close();return}
  const out=[],al=CALIAS[q];
- if(!cq)for(const c of cntIdx){const sc=Math.min(score(c.key,q),al&&c.n===al?0:9);if(sc<9)out.push([sc*2+.5,c])}
- if(mode==='money'){if(!cq)for(const c of curIdx){const sc=Math.min(score(c.key,q),c.code===q?0:c.code.startsWith(q)?1:9);if(sc<9)out.push([sc*2+.4-Math.min(.3,c.c.users.length/100),c])}}
+ if(!cq)for(const c of cntIdx){const sc=Math.min(score(c.key,q),score(c.alt,q),al&&c.en===al?0:9);if(sc<9)out.push([sc*2+.5,c])}
+ if(mode==='money'){if(!cq)for(const c of curIdx){const sc=Math.min(score(c.key,q),score(c.alt,q),c.code===q?0:c.code.startsWith(q)?1:9);if(sc<9)out.push([sc*2+.4-Math.min(.3,c.c.users.length/100),c])}}
  else cityHits(q,cq,out);
  out.sort((a,b)=>a[0]-b[0]);items=out.slice(0,8).map(x=>x[1]);cur=items.length?0:-1;
- resEl.innerHTML=items.length?items.map((c,i)=>`<li role="option" data-i="${i}" aria-selected="${i===0}"><span>${esc(c.n)}</span><span class="m">${c.kind==='city'?esc(c.cn):c.kind==='currency'?`${c.c.c} · ${c.c.users.length}`:'country'}</span></li>`).join(''):
-  `<li class="m">${mode==='money'?(list?'No match':'Loading currencies…'):cities||cityTried&&!cities?'No match':'Loading cities…'}</li>`;
+ resEl.innerHTML=items.length?items.map((c,i)=>`<li role="option" data-i="${i}" aria-selected="${i===0}"><span>${esc(c.n)}</span><span class="m">${c.kind==='city'?esc(ccn(c)):c.kind==='currency'?`${c.c.c} · ${c.c.users.length}`:t('search.country')}</span></li>`).join(''):
+  `<li class="m">${mode==='money'?(list?t('search.noMatch'):t('search.loadingCurrencies')):cities||cityTried&&!cities?t('search.noMatch'):t('search.loadingCities')}</li>`;
  resEl.style.display='block';qEl.setAttribute('aria-expanded','true')}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function close(){resEl.style.display='none';qEl.setAttribute('aria-expanded','false');items=[];cur=-1}
@@ -47,14 +54,14 @@ function choose(it){if(!it)return;close();qEl.value=it.n;qEl.blur();
  foundEl.style.display='block';card()}
 // Sunrise, sunset and length of daylight for the day the page's clock is on (the time slider moves it).
 const sunHtml=(ll,tz,d)=>`<div class="sun m">${sunWords(daylight(ll,tz,d)).lines.map(esc).join('<br>')}</div>`;
-function card(){if(!sel)return;const it=sel,t=nowDate().getTime();let h;
- const co=(l)=>`${Math.abs(l[1]).toFixed(2)}°${l[1]<0?'S':'N'}, ${Math.abs(l[0]).toFixed(2)}°${l[0]<0?'W':'E'}`;
+function card(){if(!sel)return;const it=sel,ms=nowDate().getTime();let h;
+ const dir=k=>{const w=t('dir.'+k);return w.length>1?' '+w:w},co=(l)=>`${Math.abs(l[1]).toFixed(2)}°${dir(l[1]<0?'S':'N')}, ${Math.abs(l[0]).toFixed(2)}°${dir(l[0]<0?'W':'E')}`;
  if(mode==='money')h=it.kind==='currency'?currencyHtml(it.c):infoHtml(it.f);
- else if(it.kind==='city'){const d=new Date(t),o=offOf(it.tz,d),tm=clock(it.tz,d,true);
-  h=`<b>${esc(it.n)}</b>, ${esc(it.cn)}<div class="m">${co(it.ll)}${it.f&&it.f.properties.n!==it.cn?' · in '+esc(it.f.properties.n):''}</div><div class="t">${tm} <span class="m">${fo(o)}</span></div><div class="m">${esc(zoneName(it.tz))}</div>`+sunHtml(it.ll,it.tz,d)}
+ else if(it.kind==='city'){const d=new Date(ms),o=offOf(it.tz,d),tm=clock(it.tz,d,true);
+  h=`<b>${esc(it.n)}</b>, ${esc(ccn(it))}<div class="m">${co(it.ll)}${it.f&&it.f.properties.n!==it.cn?t('card.in',{country:esc(cname(it.f))}):''}</div><div class="t">${tm} <span class="m">${fo(o)}</span></div><div class="m">${esc(zoneName(it.tz))}</div>`+sunHtml(it.ll,it.tz,d)}
  else{const f=it.f,gs=f.gs&&f.gs.length>1?f.gs:null;
-  h=`<b>${esc(f.properties.n)}</b><div class="m">centre ${co(f.c)}</div>`+(gs?`<div class="m">${gs.length} time zones: ${gs.map(g=>fo(g.off)).join(', ')}</div>`:f.tz?`<div class="t">${f.t} <span class="m">${fo(f.off)}</span></div><div class="m">${esc(zoneName(f.tz))}</div>`:'<div class="m">No official local time</div>')}
- const html=h+'<button aria-label="Clear" title="Clear">×</button>';if(foundEl.dataset.h!==html){foundEl.dataset.h=html;foundEl.innerHTML=html;foundEl.querySelector('button').onclick=clearSel}}
+  h=`<b>${esc(cname(f))}</b><div class="m">${t('card.centre',{co:co(f.c)})}</div>`+(gs?`<div class="m">${t('card.zonesList',{n:gs.length,offs:gs.map(g=>fo(g.off)).join(', ')})}</div>`:f.tz?`<div class="t">${f.t} <span class="m">${fo(f.off)}</span></div><div class="m">${esc(zoneName(f.tz))}</div>`:`<div class="m">${t('tip.noTime')}</div>`)}
+ const html=h+`<button aria-label="${t('btn.clear')}" title="${t('btn.clear')}">×</button>`;if(foundEl.dataset.h!==html){foundEl.dataset.h=html;foundEl.innerHTML=html;foundEl.querySelector('button').onclick=clearSel}}
 export function clearSel(){if(sel&&sel.kind==='currency')pin(null);sel=null;cancelFly();foundEl.style.display='none';foundEl.dataset.h='';qEl.value=''}
 // outline of the country the result is in, and a pulsing pin at the exact spot (a view overlay, drawn after the map)
 export function drawSel(){if(!sel)return;const f=sel.f;
@@ -64,6 +71,7 @@ export function drawSel(){if(!sel)return;const f=sel.f;
  ctx.beginPath();ctx.arc(p[0],p[1],5,0,6.2832);ctx.fillStyle=pal.sel;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#13202f';ctx.stroke();
  ctx.font='650 13px system-ui,sans-serif';ctx.lineWidth=3.5;ctx.strokeStyle=pal.halo;ctx.fillStyle=pal.txt;ctx.strokeText(sel.n,p[0],p[1]-16);ctx.fillText(sel.n,p[0],p[1]-16)}
 export function init(){
+ onLang(()=>{lcc.clear();buildCnt();buildCur();if(resEl.style.display==='block'&&qEl.value)search()});
  qEl.addEventListener('focus',()=>{if(mode==='time')loadCities()});
  qEl.addEventListener('input',()=>{if(mode==='time')loadCities();search()});
  qEl.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&items.length){cur=(cur+1)%items.length;mark();e.preventDefault()}

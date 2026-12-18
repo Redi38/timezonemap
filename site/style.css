@@ -9,6 +9,8 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 h1{margin:0;font-size:20px;font-weight:650;letter-spacing:-.01em}
 #utc{color:var(--mut);font-variant-numeric:tabular-nums}
 #hr{display:flex;align-items:center;gap:10px}
+#lang{background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 6px;font:inherit;cursor:pointer;max-width:130px}
+#lang:focus-visible{outline:2px solid #4da3ff;outline-offset:2px}
 #bthm{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%}   /* sun/moon, top right */
 #wrap{position:relative;flex:1;min-height:0}
 canvas{display:block;touch-action:none;cursor:grab}

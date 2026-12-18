@@ -4,7 +4,11 @@
 import {offOf,isKnownZone,nearestZone,zoneRule,clock,monthChanges,nowDate} from './tz.js';
 import {landColor,currencyColor,pal} from './palette.js';
 import {mode} from './mode.js';
+import {ISO} from './iso.js';
+import {lang,regionName} from './i18n.js';
 export const F=DATA.features;
+// The name of a country in the viewer's language (the data's English name is still the key everywhere: f.properties.n).
+export const cname=f=>{if(f._l!==lang){f._l=lang;f._n=regionName(ISO[f.properties.n])||f.properties.n}return f._n};
 export let now=new Date();
 export let zver=0;   // bumped by refresh(): whatever was drawn from the zone data is out of date
 // One entry per distinct (current offset, DST rule); zones that behave identically are merged.

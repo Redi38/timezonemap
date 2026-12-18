@@ -3,6 +3,7 @@ import {cv,pick,clearHover,pan,zoom} from './view.js';
 import {cancelFly,toggleAuto} from './anim.js';
 import {stamp} from './zones.js';
 import {h12,setH12} from './tz.js';
+import {t,onLang} from './i18n.js';
 let drag=null,mouse=null;
 export const isDragging=()=>!!drag;
 export const getMouse=()=>mouse;   // [x,y] in canvas pixels, or null when the pointer is off the globe
@@ -16,4 +17,5 @@ export function init(){
  cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015));cancelFly()},{passive:false});
  document.getElementById('bzi').onclick=()=>zoom(1.4);document.getElementById('bzo').onclick=()=>zoom(1/1.4);
  document.getElementById('brot').onclick=toggleAuto;
- document.getElementById('bfmt').onclick=e=>{setH12(!h12);e.target.textContent=h12?'Use 24-hour':'Use 12-hour';stamp()}}
+ const bf=document.getElementById('bfmt'),lab=()=>{bf.textContent=t(h12?'btn.h24':'btn.h12')};lab();onLang(lab);
+ bf.onclick=()=>{setH12(!h12);lab();stamp()}}

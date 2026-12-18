@@ -3,7 +3,8 @@
 import {offOf,fo,clock,zoneName,dayStr,hm,nowDate} from './tz.js';
 import {ctx,proj,ctr,path,k,k0} from './view.js';
 import {setAuto,flyTo} from './anim.js';
-import {findCities,loadCities,onCities} from './search.js';
+import {findCities,loadCities,onCities,ccn} from './search.js';
+import {t,onLang,applyStatic} from './i18n.js';
 import {pal} from './palette.js';
 import {daylight,sunWords} from './daylight.js';
 const btn=document.getElementById('bcmp'),box=document.getElementById('cmp');
@@ -11,7 +12,6 @@ const COL=['#ffd34d','#5fd1ff'],DAY=864e5;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let open=false,pick=[null,null],sug=[[],[]],cur=[-1,-1],inp=[],ul=[],out;
 const dayIdx=(c,d)=>Math.floor((d.getTime()+offOf(c.tz,d)*36e5)/DAY);
-const ahead=x=>x===0?'the same time':`${hm(Math.abs(x))} ${x>0?'ahead of':'behind'}`;
 // First moment within a year when the difference (b minus a, hours) is not what it is now: {t,from,to} or null.
 // Daylight saving usually starts and ends on different dates in different countries, so the gap moves twice a year.
 const nc={};
@@ -22,31 +22,31 @@ function nextChange(a,b,d){const key=a.tz+'|'+b.tz+'|'+Math.floor(d.getTime()/DA
 // Everything the panel says about two cities at moment d.
 export function info(a,b,d){const oa=offOf(a.tz,d),ob=offOf(b.tz,d);return{oa,ob,diff:ob-oa,days:dayIdx(b,d)-dayIdx(a,d),change:nextChange(a,b,d)}}
 function render(){if(!open)return;const d=nowDate(),[a,b]=pick;let h='';
- const row=(c,i,rel)=>{const o=offOf(c.tz,d);return`<div class="r"><i style="background:${COL[i]}"></i><div class="n"><b>${esc(c.n)}</b>, ${esc(c.cn)}<div class="m">${fo(o)} · ${esc(zoneName(c.tz))}</div><div class="m" title="Sunrise to sunset, and the length of daylight">${esc(sunWords(daylight(c.ll,c.tz,d)).short)}</div></div><div class="tm"><span class="t">${clock(c.tz,d,true)}</span><div class="m">${dayStr(c.tz,d)}${rel}</div></div></div>`};
- if(a&&b){const x=info(a,b,d),nm=(c,o)=>esc(c.n===o.n?`${c.n} (${c.cn})`:c.n);
-  h=`<div class="head"><b>${nm(b,a)}</b> is ${x.diff===0?'on <b>the same time</b> as':`<b>${ahead(x.diff)}</b>`} <b>${nm(a,b)}</b></div>`+row(a,0,'')+row(b,1,x.days>0?' · next day':x.days<0?' · previous day':'');
-  if(a.tz===b.tz)h+=`<div class="note m">Both are in the same time zone.</div>`;
-  else if(x.change){const ch=x.change;h+=`<div class="note">On <b>${dayStr(a.tz,new Date(ch.t))}${new Date(ch.t).getFullYear()!==d.getFullYear()?' '+new Date(ch.t).getFullYear():''}</b> in ${esc(a.n)} the difference changes to <b>${ch.to===0?'the same time':hm(Math.abs(ch.to))+(ch.to>0?' ahead':' behind')}</b> (daylight saving).</div>`}
-  else h+=`<div class="note m">The difference stays the same for at least the next year.</div>`}
- else if(a||b)h=(a?row(a,0,''):row(b,1,''))+`<div class="note m">Pick a second city to see the difference.</div>`;
- else h='<div class="note m">Type two cities (add the country after a comma to be specific) to see the time difference.</div>';
+ const row=(c,i,rel)=>{const o=offOf(c.tz,d);return`<div class="r"><i style="background:${COL[i]}"></i><div class="n"><b>${esc(c.n)}</b>, ${esc(ccn(c))}<div class="m">${fo(o)} · ${esc(zoneName(c.tz))}</div><div class="m" title="${t('cmp.sunTitle')}">${esc(sunWords(daylight(c.ll,c.tz,d)).short)}</div></div><div class="tm"><span class="t">${clock(c.tz,d,true)}</span><div class="m">${dayStr(c.tz,d)}${rel}</div></div></div>`};
+ if(a&&b){const x=info(a,b,d),nm=(c,o)=>esc(c.n===o.n?`${c.n} (${ccn(c)})`:c.n),who={a:nm(a,b),b:nm(b,a)};
+  h=`<div class="head">${x.diff===0?t('cmp.same',who):t(x.diff>0?'cmp.ahead':'cmp.behind',{...who,amt:hm(Math.abs(x.diff))})}</div>`+row(a,0,'')+row(b,1,x.days>0?t('cmp.nextDay'):x.days<0?t('cmp.prevDay'):'');
+  if(a.tz===b.tz)h+=`<div class="note m">${t('cmp.sameZone')}</div>`;
+  else if(x.change){const ch=x.change;h+=`<div class="note">${t('cmp.changes',{date:dayStr(a.tz,new Date(ch.t))+(new Date(ch.t).getFullYear()!==d.getFullYear()?' '+new Date(ch.t).getFullYear():''),city:esc(a.n),to:ch.to===0?t('cmp.toSame'):t(ch.to>0?'cmp.toAhead':'cmp.toBehind',{amt:hm(Math.abs(ch.to))})})}</div>`}
+  else h+=`<div class="note m">${t('cmp.stays')}</div>`}
+ else if(a||b)h=(a?row(a,0,''):row(b,1,''))+`<div class="note m">${t('cmp.pickSecond')}</div>`;
+ else h=`<div class="note m">${t('cmp.hint')}</div>`;
  if(out.innerHTML!==h)out.innerHTML=h}
 function showSug(i){const r=findCities(inp[i].value);sug[i]=r||[];cur[i]=sug[i].length?0:-1;
  if(!inp[i].value.trim()){hideSug(i);return}
- ul[i].innerHTML=r===null?'<li class="m">Loading cities…</li>':r.length?r.map((c,j)=>`<li role="option" data-j="${j}" aria-selected="${j===0}"><span>${esc(c.n)}</span><span class="m">${esc(c.cn)}</span></li>`).join(''):'<li class="m">No match</li>';ul[i].style.display='block'}
+ ul[i].innerHTML=r===null?`<li class="m">${t('search.loadingCities')}</li>`:r.length?r.map((c,j)=>`<li role="option" data-j="${j}" aria-selected="${j===0}"><span>${esc(c.n)}</span><span class="m">${esc(ccn(c))}</span></li>`).join(''):`<li class="m">${t('search.noMatch')}</li>`;ul[i].style.display='block'}
 function hideSug(i){ul[i].style.display='none';sug[i]=[];cur[i]=-1}
 function markSug(i){[...ul[i].children].forEach((li,j)=>li.setAttribute('aria-selected',j===cur[i]))}
 // Fly to the pair (or the single city) so that both end up on the visible side of the globe.
 function show(){const [a,b]=pick;setAuto(false);
  if(a&&b){const dist=d3.geoDistance(a.ll,b.ll);flyTo(d3.geoInterpolate(a.ll,b.ll)(.5),Math.max(1,Math.min(7,1/Math.sin(Math.min(1.5,dist/1.6)))))}
  else{const c=a||b;if(c)flyTo(c.ll,Math.max(k/k0,3))}}
-function choose(i,c){if(!c)return;pick[i]=c;inp[i].value=`${c.n}, ${c.cn}`;hideSug(i);inp[i].blur();show();render()}
+function choose(i,c){if(!c)return;pick[i]=c;inp[i].value=`${c.n}, ${ccn(c)}`;hideSug(i);inp[i].blur();show();render()}
 function toggle(v){open=v;btn.setAttribute('aria-pressed',v);box.hidden=!v;if(v){loadCities();render();const e=inp.find(x=>!x.value)||inp[0];if(matchMedia('(pointer:fine)').matches)e.focus()}}
 export const close=()=>{if(open)toggle(false)};   // the map was switched
 export function init(){
- box.innerHTML=`<div class="h"><span>Compare cities</span><button class="x" aria-label="Close" title="Close">×</button></div>`+
-  [0,1].map(i=>`<div class="in"><i style="background:${COL[i]}"></i><input data-i="${i}" placeholder="${i?'Second':'First'} city" aria-label="${i?'Second':'First'} city" autocomplete="off" spellcheck="false"><ul class="sug" data-i="${i}" role="listbox"></ul></div>`).join('')+
-  `<div class="sw"><button class="swap" aria-label="Swap the two cities" title="Swap the two cities">⇅ Swap</button></div><div class="out" aria-live="polite"></div>`;
+ box.innerHTML=`<div class="h"><span data-i18n="cmp.title"></span><button class="x" data-i18n-attr="aria-label:btn.close;title:btn.close">×</button></div>`+
+  [0,1].map(i=>`<div class="in"><i style="background:${COL[i]}"></i><input data-i="${i}" data-i18n-attr="placeholder:${i?'cmp.second':'cmp.first'};aria-label:${i?'cmp.second':'cmp.first'}" autocomplete="off" spellcheck="false"><ul class="sug" data-i="${i}" role="listbox"></ul></div>`).join('')+
+  `<div class="sw"><button class="swap" data-i18n="cmp.swap" data-i18n-attr="aria-label:cmp.swapAria;title:cmp.swapAria"></button></div><div class="out" aria-live="polite"></div>`;applyStatic(box);
  inp=[...box.querySelectorAll('input')];ul=[...box.querySelectorAll('.sug')];out=box.querySelector('.out');
  btn.onclick=()=>toggle(!open);box.querySelector('.x').onclick=()=>toggle(false);
  box.querySelector('.swap').onclick=()=>{pick.reverse();[inp[0].value,inp[1].value]=[inp[1].value,inp[0].value];render()};
@@ -59,6 +59,7 @@ export function init(){
    else if(ev.key==='Escape'){if(ul[i].style.display==='block')hideSug(i);else toggle(false)}});
   ul[i].addEventListener('pointerdown',ev=>{const li=ev.target.closest('li[data-j]');if(li){ev.preventDefault();choose(i,sug[i][+li.dataset.j])}})});
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#cmp .in'))ul.forEach((_,i)=>hideSug(i))});
+ onLang(()=>{ul.forEach((_,i)=>hideSug(i));render()});
  onCities(()=>{inp.forEach((e,i)=>{if(document.activeElement===e&&e.value)showSug(i)})});
  setInterval(render,1000)}
 // Overlay (drawn after the map): both cities as coloured pins with their names, joined by a dashed great-circle arc.

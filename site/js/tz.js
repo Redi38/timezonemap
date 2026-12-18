@@ -1,20 +1,21 @@
 // Time zones in one place: names, UTC offsets, daylight-saving detection and clock/date strings.
-// Depends on nothing (not even the data), so zones.js, the tooltip and the search box all build on it.
+// Depends on i18n.js only (for the language of the strings), so zones.js, the tooltip and the search box all build on it.
 // Zones are IANA names ('Europe/Kyiv').  Antarctica has no official time; its map wedges use the Etc/ names.
 
 // ---- names: the only place that turns a zone id into words (a country -> capital table would plug in here)
+import {locale,onLang,t} from './i18n.js';
 export const isConventional=tz=>tz.startsWith('Etc/');
 export const zoneCity=tz=>tz.split('/').pop().replace(/_/g,' ');
 export const zoneName=tz=>tz.replace(/_/g,' ');
 // Up to three cities of zones that behave alike; a lone Etc/ zone is called conventional.
-export function zoneListName(zs){return zs.length==1&&isConventional(zs[0])?'Conventional zone':zs.slice(0,3).map(zoneCity).join(', ')+(zs.length>3?' +'+(zs.length-3)+' more':'')}
+export function zoneListName(zs){return zs.length==1&&isConventional(zs[0])?t('zone.conventional'):zs.slice(0,3).map(zoneCity).join(', ')+(zs.length>3?' '+t('zone.more',{n:zs.length-3}):'')}
 
 // ---- clock and date strings; h12 is the 12/24-hour setting
 export let h12=false;
 export function setH12(v){h12=v}
 const fm={};
-function fmt(tz,key,o){const id=tz+'|'+key;return fm[id]||(fm[id]=new Intl.DateTimeFormat('en-GB',{timeZone:tz,...o}))}
-export const clock=(tz,d,sec)=>fmt(tz,'c'+h12+!!sec,{hour:'2-digit',minute:'2-digit',...(sec?{second:'2-digit'}:null),hour12:h12}).format(d);
+function fmt(tz,key,o){const id=locale+'|'+tz+'|'+key;return fm[id]||(fm[id]=new Intl.DateTimeFormat(locale,{timeZone:tz,...o}))}
+export const clock=(tz,d,sec)=>fmt(tz,'c'+h12+!!sec,{hour:'2-digit',minute:'2-digit',...(sec?{second:'2-digit'}:null),hourCycle:h12?'h12':'h23'}).format(d);
 export const dayStr=(tz,d)=>fmt(tz,'d',{weekday:'short',day:'numeric',month:'short'}).format(d);
 export const dateStr=(tz,d)=>fmt(tz,'m',{day:'numeric',month:'short'}).format(d);
 export function fo(o){const a=Math.abs(o),h=Math.floor(a),m=Math.round((a-h)*60);return 'UTC'+(o<0?'−':'+')+h+(m?':'+String(m).padStart(2,'0'):'')}
@@ -35,7 +36,7 @@ export function setShift(ms){shift=ms}   // nothing is cached per clock value: s
 
 // ---- daylight saving
 const znf={};
-function zname(tz,t){const f=znf[tz]||(znf[tz]=new Intl.DateTimeFormat('en',{timeZone:tz,timeZoneName:'long'})),n=f.formatToParts(t).find(p=>p.type==='timeZoneName').value;return /^GMT/.test(n)?'':n}
+function zname(tz,at){const id=locale+'|'+tz,f=znf[id]||(znf[id]=new Intl.DateTimeFormat(locale,{timeZone:tz,timeZoneName:'long'})),n=f.formatToParts(at).find(p=>p.type==='timeZoneName').value;return /^(GMT|UTC)([+\-−±]|$)/.test(n)?'':n}   // no real name: the browser gives an offset instead
 // First instant in (lo, hi] at which the offset is no longer po (the offset at lo), found by bisection to a minute.
 function edge(tz,lo,hi,po){while(hi-lo>6e4){const m=Math.floor((lo+hi)/2);if(offOf(tz,new Date(m))===po)lo=m;else hi=m}return hi}
 // Offset changes in [a, b] as [{t, from, to}], sampled weekly (two changes inside one week would cancel out).
@@ -77,7 +78,7 @@ export function zoneRule(tz,d){const o=offOf(tz,d),i=dstInfo(tz);return{o,i,k:o+
 // ---- clock changes within one calendar month (the viewer's local month)
 // Any move of the UTC offset counts: daylight saving starting or ending, and permanent changes of standard time.
 const mcc={};
-export const monthName=d=>new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric'}).format(d);
+export const monthName=d=>new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(d);
 // [{t, from, to, tz}] in time order; t is the instant (ms) of the change, from/to the offsets in hours
 export function monthChanges(tz,d){const key=tz+'|'+d.getFullYear()+'-'+d.getMonth();if(mcc[key])return mcc[key];
  const a=new Date(d.getFullYear(),d.getMonth(),1).getTime(),b=new Date(d.getFullYear(),d.getMonth()+1,1).getTime(),DAY=864e5,out=[];
@@ -86,7 +87,9 @@ export function monthChanges(tz,d){const key=tz+'|'+d.getFullYear()+'-'+d.getMon
   if(o!==po)out.push({t:edge(tz,pt,t,po),from:po,to:o,tz});
   pt=t;po=o;if(t>=b-1)break}
  return mcc[key]=out}
-export const hm=a=>{const h=Math.floor(a),m=Math.round((a-h)*60);return(h?h+' h':'')+(h&&m?' ':'')+(m?m+' min':'')};
+export const hm=a=>{const h=Math.floor(a),m=Math.round((a-h)*60);return(h?h+' '+t('unit.h'):'')+(h&&m?' ':'')+(m?m+' '+t('unit.min'):'')};
 // 'Sun 25 Oct · back 1 h' (local date of the change) and the short form for map labels, '25 Oct −1 h'
-export const changeText=c=>`${dayStr(c.tz,new Date(c.t))} · ${c.to>c.from?'forward':'back'} ${hm(Math.abs(c.to-c.from))}`;
+export const changeText=c=>t('chg.text',{day:dayStr(c.tz,new Date(c.t)),dir:t(c.to>c.from?'chg.forward':'chg.back'),amt:hm(Math.abs(c.to-c.from))});
 export const changeBadge=c=>`${dateStr(c.tz,new Date(c.t))} ${c.to>c.from?'+':'−'}${hm(Math.abs(c.to-c.from))}`;
+// The words in the cached daylight-saving answers (zone names, dates) are in the language they were made in: drop them on a switch.
+onLang(()=>{for(const k in dstc)delete dstc[k]});

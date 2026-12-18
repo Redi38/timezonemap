@@ -1,5 +1,6 @@
 // Entry point: wires the modules together and starts the frame loop.
-//   tz.js       zone names, offsets, DST, clock strings     (no imports)
+//   i18n.js     language choice, texts, translated names    (lang/*.js; iso.js has the country codes)
+//   tz.js       zone names, offsets, DST, clock strings     (i18n)
 //   zones.js    zone data per country, grouping, colours    (tz)
 //   detail.js   loads and unpacks the zoomed-in outlines    (no imports)
 //   camera.js   canvas, projection, rotation and zoom       (no imports)
@@ -23,6 +24,7 @@
 //   money.js    the Currencies map: data, texts, legend     (zones, view, anim, palette)
 //   maps.js     the map tabs; clean state on a switch       (mode, view, search, changes, compare, money)
 import {refresh,stamp} from './zones.js';
+import * as i18n from './i18n.js';
 import {size,addOverlay} from './view.js';
 import {tipUpdate} from './tooltip.js';
 import {start} from './anim.js';
@@ -37,6 +39,8 @@ import * as money from './money.js';
 import * as maps from './maps.js';
 import {landColor,onPalette} from './palette.js';
 theme.init();   // first: it sets the globe's palette before anything is drawn
+i18n.init();   // the language box, and the texts of the page's own markup
+i18n.onLang(refresh);   // zone data holds words (dates, zone names): rebuild it.  tz.js has already dropped its caches by now
 const lb=document.getElementById('lb');
 function legend(){const st=[];for(let o=-12;o<=14;o++)st.push(landColor(o));lb.style.background=`linear-gradient(90deg,${st.join(',')})`}
 legend();onPalette(legend);

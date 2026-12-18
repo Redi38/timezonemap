@@ -7,15 +7,16 @@ import {clearSel} from './search.js';
 import * as changes from './changes.js';
 import * as compare from './compare.js';
 import * as money from './money.js';
+import {t,onLang} from './i18n.js';
 const nav=document.getElementById('maps'),h1=document.querySelector('h1'),q=document.getElementById('q');
-const PLACEHOLDER={time:'Search a city or country',money:'Search a country or currency'};
 function apply(){const m=MAPS.find(x=>x.id===mode);
- document.body.dataset.map=mode;document.title=h1.textContent=m.title;
+ document.body.dataset.map=mode;document.title=h1.textContent=t(`map.${m.id}.title`);
  nav.querySelectorAll('button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.m===mode));
- q.placeholder=PLACEHOLDER[mode];q.setAttribute('aria-label',PLACEHOLDER[mode]);
+ const ph=t(mode==='money'?'search.money':'search.city');q.placeholder=ph;q.setAttribute('aria-label',ph);
  if(mode==='money')money.load()}
+const tabs=()=>{nav.innerHTML=MAPS.map(m=>`<button data-m="${m.id}">${t(`map.${m.id}.label`)}</button>`).join('')};
 export function init(){
- nav.innerHTML=MAPS.map(m=>`<button data-m="${m.id}">${m.label}</button>`).join('');
+ tabs();onLang(()=>{tabs();apply()});
  nav.addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b)go(b.dataset.m)});
  onMode(()=>{clearHover();clearSel();changes.off();compare.close();money.pin(null);apply()});
  apply()}

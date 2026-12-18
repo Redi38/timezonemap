@@ -2,7 +2,7 @@
 // dots for tiny zones and territories, clock-change tint, and the clock labels.  Each function draws straight to the canvas.
 // Depends on camera, outlines, hit (for the highlight), zones, palette, sun, tz, mode.  Owns only the clock-change switch and the
 // currency focus.  In the Currencies map there is no night shading, no zone regions and one label per country.
-import {F,col,gcol} from './zones.js';
+import {F,col,gcol,cname} from './zones.js';
 import {pal} from './palette.js';
 import {sunPoint} from './sun.js';
 import {fo,changeBadge,nowDate} from './tz.js';
@@ -62,7 +62,7 @@ export function drawSpecks(){const near=k>k0*2.5;
   ctx.beginPath();ctx.arc(p[0],p[1],on?6:4.5,0,6.2832);ctx.fillStyle=col(f,on);ctx.fill();chgTint(!!f.chg,f.tz?f.off:undefined,f);ctx.lineWidth=1.6;ctx.strokeStyle=pal.ring;ctx.stroke();
   if(on||k>k0*6){ctx.font='650 12px system-ui,sans-serif';ctx.lineWidth=3;ctx.strokeStyle=pal.halo;ctx.fillStyle=pal.txt;
    if(tag(f)){ctx.strokeText(tag(f),p[0],p[1]-12);ctx.fillText(tag(f),p[0],p[1]-12)}
-   ctx.font='10px system-ui,sans-serif';ctx.lineWidth=2.5;ctx.strokeText(f.properties.n,p[0],p[1]+13);ctx.fillStyle=pal.txt2;ctx.fillText(f.properties.n,p[0],p[1]+13)}}}
+   ctx.font='10px system-ui,sans-serif';ctx.lineWidth=2.5;ctx.strokeText(cname(f),p[0],p[1]+13);ctx.fillStyle=pal.txt2;ctx.fillText(cname(f),p[0],p[1]+13)}}}
 // Called right after a fill: dims what the legend focus leaves out; then the clock-change layer: what changes its clocks this month is tinted amber and outlined, everything else is dimmed.
 // Called right after a country (or zone group) was filled, while its path is still current.
 function chgTint(on,off,f){if(mode==='money'){if(curFocus!==null&&!(f.cur&&f.cur.c===curFocus)){ctx.fillStyle=pal.dim;ctx.fill()}return}
@@ -77,13 +77,13 @@ function label(c,a,t,n,x){const px=a*k*k;if(px<480||d3.geoDistance(ctr,c)>1.25)r
  return p}
 // The clocks (and names) of all countries and zone regions.
 export function drawLabels(){
- if(mode==='money'){for(const f of F)label(f.c,f.a,tag(f),f.properties.n);return}   // one label per country: its currency code, and its name when there is room
+ if(mode==='money'){for(const f of F)label(f.c,f.a,tag(f),cname(f));return}   // one label per country: its currency code, and its name when there is room
  for(const f of F){
  if(f.gs&&f.gs.length>1){const lp=[];   // one clock per zone region, with its UTC offset
   for(const g of f.gs){if(!g.parts.length)continue;const p0=g.parts.reduce((a,b)=>b.a>a.a?b:a),p=label(p0.c,p0.a,g.t,fo(g.off),badge(g));if(p)lp.push(p)}
   const q=f.a*k*k>3600&&d3.geoDistance(ctr,f.c)<=1.25&&proj(f.c);   // country name only where it clears the clocks
-  if(q&&lp.every(p=>Math.hypot(p[0]-q[0],p[1]-q[1])>48))label(f.c,f.a,'',f.properties.n);continue}
- if(!f.tz){label(f.c,f.a,'',f.properties.n);continue}label(f.c,f.a,f.t,f.properties.n,badge(f))}}   // no official time: just the name
+  if(q&&lp.every(p=>Math.hypot(p[0]-q[0],p[1]-q[1])>48))label(f.c,f.a,'',cname(f));continue}
+ if(!f.tz){label(f.c,f.a,'',cname(f));continue}label(f.c,f.a,f.t,cname(f),badge(f))}}   // no official time: just the name
 // The base layer (sphere, graticule, every country filled in its zone colours) is by far the most expensive part of a frame.
 // inl: the hovered country is highlighted in it (see drawZones).
 export function drawBase(inl){
