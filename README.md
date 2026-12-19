@@ -42,6 +42,9 @@ has its own link (`#currencies` opens the second one) and the browser's back but
 - **Currency legend.** The most used currencies are chips under the globe: point at one to light up its countries, click to keep
   the choice, click again or press Esc to clear it.
 - **Search** a country or a currency, by name or code: "peso" lists every peso, "EUR" finds the euro, and the globe turns to it.
+- **Currency converter.** Pick two countries (or currencies) and an amount: the converted amount, the rate both ways and the
+  date of the rates. Both countries are outlined on the globe. The rates are a daily snapshot (`tools/build_rates.py`), so
+  using the page sends nothing to a rates service; they are reference rates, not what a bank or exchange office will give you.
 
 ## For developers
 
@@ -72,6 +75,7 @@ docker compose up -d                              # http://localhost:8080
 | `site/countries.js`, `site/cities.<hash>.json`, `site/currencies.<hash>.json`, `site/detail-N.<hash>.json` | Generated data. The hash in the name lets nginx cache them for a year |
 | `site/js/i18n.js`, `site/js/lang/*.js` | The languages: the texts of each one (`en.js` is the master list), plural forms, translated names |
 | `site/js/iso.js` | Generated: the ISO code of each country on the globe, so its name can be shown in the viewer's language |
+| `site/rates.<hash>.json` | Generated: the day's exchange rates for the converter (`tools/build_rates.py`; refreshed daily by `.github/workflows/rates.yml`) |
 | `tools/` | Python scripts that generate that data |
 | `nginx/default.conf` | nginx config used by `docker-compose.yml` (gzip, cache headers) |
 
@@ -90,6 +94,7 @@ python3 tools/build_zones.py --detail    # zoomed-in outlines -> site/detail-1/2
 python3 tools/build_cities.py            # city search list   -> site/cities.<hash>.json
 python3 tools/build_currencies.py        # currency of each country, colours -> site/currencies.<hash>.json
 python3 tools/build_iso.py               # ISO code of each country (for translated names) -> site/js/iso.js
+python3 tools/build_rates.py             # today's exchange rates (needs internet, no packages) -> site/rates.<hash>.json
 ```
 
 Add `--check` to `build_zones.py` to report without writing. Per-country tweaks live in `tools/zone_settings.json`.
@@ -105,8 +110,8 @@ pip install -r requirements-dev.txt   # the tools' packages and ruff, at pinned 
 ruff format tools            # format the Python tools (settings in pyproject.toml)
 ruff format --check tools    # check only
 
-node --test tests/*.test.mjs  # daylight-saving logic in site/js/tz.js, and the language files (Node 18 or newer)
-python3 -m unittest discover tests  # borders in the zoomed-in data stay shared (about 30 s), currency data checks (needs shapely)
+node --test tests/*.test.mjs  # daylight-saving logic in site/js/tz.js, the language files, the converter's arithmetic (Node 18 or newer)
+python3 -m unittest discover tests  # borders in the zoomed-in data stay shared (about 30 s), currency data checks (needs shapely), the rates builder
 ```
 
 `.editorconfig` covers the basics (UTF-8, LF, final newline) for any editor that supports it.
@@ -127,6 +132,10 @@ texts have `.one`/`.few`/`.many`/`.other` forms as the language needs them), the
 - Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0), via the `geonamescache` package.
 - Currencies: the currency code of each country from [GeoNames](https://www.geonames.org/) (CC BY 4.0), via the `geonamescache`
   package; currency names and symbols from the Unicode [CLDR](https://cldr.unicode.org/), via [Babel](https://babel.pocoo.org/).
+- Exchange rates: [ExchangeRate-API](https://www.exchangerate-api.com) (open access endpoint; its terms ask for this credit, and the
+  converter shows the source's name), with [fawazahmed0/currency-api](https://github.com/fawazahmed0/exchange-api) as a fallback
+  source. Check each service's current terms before relying on it.
+- Translated country and currency names: the browser's own Unicode CLDR data (`Intl.DisplayNames`).
 - Rendering: [d3-geo](https://github.com/d3/d3-geo) 3.1.1 (ISC license), bundled with the few functions the page uses as
   `site/d3-geo.min.js` (27 KB; rebuild with `npm install && npm run build` in `tools/d3-geo`).
 

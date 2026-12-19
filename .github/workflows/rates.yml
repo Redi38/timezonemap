@@ -1,0 +1,32 @@
+# Takes a new snapshot of the exchange rates every day (tools/build_rates.py) and commits it when they changed, so the converter on
+# the Currencies map stays current.  The page never calls a rates API itself.  The build refuses bad answers and keeps the old
+# file (see the script), so a failed day just leaves yesterday's rates in place and shows up as a red run here.
+# To update less often, change the cron line (for example '17 3 * * 1' is Mondays only); "Run workflow" in the Actions tab runs it now.
+name: Update exchange rates
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rates
+  cancel-in-progress: false
+jobs:
+  rates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 tools/build_rates.py   # standard library only: no pip install needed
+      - name: Commit when the rates changed
+        run: |
+          git add -A site
+          if git diff --cached --quiet; then echo "rates unchanged"; exit 0; fi
+          day=$(python3 -c "import json,glob;print(json.load(open(glob.glob('site/rates.*.json')[0]))['d'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(data): exchange rates of $day"
+          git push

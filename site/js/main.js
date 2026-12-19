@@ -13,6 +13,8 @@
 //   search.js   city/country search and its map marker      (zones, tz, view, anim)
 //   changes.js  clock-change layer: button and monthly list (zones, tz, view, anim)
 //   compare.js  compare two cities: time difference, arc    (tz, view, anim, search)
+//   converter.js   currency converter on the Currencies map (search, money, view, anim, exchange.js, i18n)
+//   exchange.js    converter arithmetic and number text (no imports)
 //   timeslider.js  the time slider: shifts the page's clock  (tz, zones)
 //   input.js    pointer, wheel and button handlers          (zones, tz, view, anim)
 //   palette.js  canvas colours per theme (light / dark)     (no imports)
@@ -32,6 +34,7 @@ import * as search from './search.js';
 import * as input from './input.js';
 import * as changes from './changes.js';
 import * as compare from './compare.js';
+import * as converter from './converter.js';
 import * as timeslider from './timeslider.js';
 import * as theme from './theme.js';
 import * as legendfocus from './legend.js';
@@ -46,6 +49,6 @@ function legend(){const st=[];for(let o=-12;o<=14;o++)st.push(landColor(o));lb.s
 legend();onPalette(legend);
 window.addEventListener('resize',size);if(window.ResizeObserver)new ResizeObserver(size).observe(document.getElementById('wrap'));   // any layout change, not only the window
 size();refresh();setInterval(stamp,1000);setInterval(refresh,60000);
-input.init();search.init();changes.init();compare.init();timeslider.init();legendfocus.init();money.init();maps.init();
-addOverlay(search.drawSel);addOverlay(compare.draw);addOverlay(()=>tipUpdate(input.getMouse(),input.isDragging()));
+input.init();search.init();changes.init();compare.init();converter.init();timeslider.init();legendfocus.init();money.init();maps.init();
+addOverlay(search.drawSel);addOverlay(compare.draw);addOverlay(converter.draw);addOverlay(()=>tipUpdate(input.getMouse(),input.isDragging()));
 start(input.isDragging);

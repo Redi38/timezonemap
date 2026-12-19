@@ -32,11 +32,16 @@ export function findCities(text,n=6){if(!cities)return null;let q=nrm(text),cq='
  if(!q)return[];const out=[];cityHits(q,cq,out);out.sort((a,b)=>a[0]-b[0]);return out.slice(0,n).map(x=>x[1])}
 function cityHits(q,cq,out){for(const c of cIdx){if(cq&&!c.ckey.includes(cq)&&!ccKey(c.cc).includes(cq))continue;const sc=Math.min(score(c.key,q),c.alt?score(c.alt,q):9);if(sc<9)out.push([sc*2+1-Math.min(.9,Math.log10(c.pop+1)/8),c]);if(out.length>400)break}}
 function score(key,q){return key===q?0:key.startsWith(q)?1:key.includes(' '+q)?2:key.includes(q)?3:9}
+// Countries that have a currency, and currencies, for the converter's boxes (a country stands for its currency): best matches first.
+export function findMoney(text,n=6){const q=nrm(text);if(!q)return[];const out=[],al=CALIAS[q];
+ for(const c of cntIdx){if(!c.f.cur)continue;const sc=Math.min(score(c.key,q),score(c.alt,q),al&&c.en===al?0:9);if(sc<9)out.push([sc*2+.5,c])}
+ curHits(q,out);out.sort((a,b)=>a[0]-b[0]);return out.slice(0,n).map(x=>x[1])}
+function curHits(q,out){for(const c of curIdx){const sc=Math.min(score(c.key,q),score(c.alt,q),c.code===q?0:c.code.startsWith(q)?1:9);if(sc<9)out.push([sc*2+.4-Math.min(.3,c.c.users.length/100),c])}}
 function search(){let q=nrm(qEl.value),cq='';if(q.includes(',')){[q,cq]=q.split(',').map(x=>x.trim())}
  if(!q){close();return}
  const out=[],al=CALIAS[q];
  if(!cq)for(const c of cntIdx){const sc=Math.min(score(c.key,q),score(c.alt,q),al&&c.en===al?0:9);if(sc<9)out.push([sc*2+.5,c])}
- if(mode==='money'){if(!cq)for(const c of curIdx){const sc=Math.min(score(c.key,q),score(c.alt,q),c.code===q?0:c.code.startsWith(q)?1:9);if(sc<9)out.push([sc*2+.4-Math.min(.3,c.c.users.length/100),c])}}
+ if(mode==='money'){if(!cq)curHits(q,out)}
  else cityHits(q,cq,out);
  out.sort((a,b)=>a[0]-b[0]);items=out.slice(0,8).map(x=>x[1]);cur=items.length?0:-1;
  resEl.innerHTML=items.length?items.map((c,i)=>`<li role="option" data-i="${i}" aria-selected="${i===0}"><span>${esc(c.n)}</span><span class="m">${c.kind==='city'?esc(ccn(c)):c.kind==='currency'?`${c.c.c} · ${c.c.users.length}`:t('search.country')}</span></li>`).join(''):
