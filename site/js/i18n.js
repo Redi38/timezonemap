@@ -5,8 +5,7 @@
 // data files carry.  City names stay as they are in cities.json.  Depends on lang/en.js only, and touches `document` only if there is one.
 import en from './lang/en.js';
 export const LANGS=[
- {id:'en',label:'English',tag:'en-GB'},{id:'uk',label:'Українська',tag:'uk-UA'},{id:'ru',label:'Русский',tag:'ru-RU'},
- {id:'de',label:'Deutsch',tag:'de-DE'},{id:'es',label:'Español',tag:'es-ES'},{id:'fr',label:'Français',tag:'fr-FR'}];
+ {id:'en',label:'English',tag:'en-GB'},{id:'uk',label:'Українська',tag:'uk-UA'},{id:'ru',label:'Русский',tag:'ru-RU'}];
 const KEY='lang',known=id=>LANGS.some(l=>l.id===id);
 export let lang='en',locale='en-GB';   // live bindings: read them while drawing, do not copy them
 let dict=en,plural=new Intl.PluralRules('en'),regions=null,currencies=null;const subs=[];

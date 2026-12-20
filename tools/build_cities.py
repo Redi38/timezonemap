@@ -41,8 +41,8 @@ def ascii_(s):
     return unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode()
 
 
-def main():
-    gc = geonamescache.GeonamesCache()
+def select(gc):
+    """[(row, geonameid)] of the cities in cities.json, biggest first.  build_city_names.py uses it to line its names up with the rows."""
     countries = gc.get_countries()
     caps = {(c['capital'], iso) for iso, c in countries.items() if c['capital']}
     rows = []
@@ -57,8 +57,15 @@ def main():
         row = [name, c['countrycode'], round(c['latitude'], 3), round(c['longitude'], 3), c['timezone'], c['population']]
         if alt:
             row.append(alt)
-        rows.append(row)
-    rows.sort(key=lambda r: -r[5])
+        rows.append((row, c['geonameid']))
+    rows.sort(key=lambda p: -p[0][5])
+    return rows
+
+
+def main():
+    gc = geonamescache.GeonamesCache()
+    countries = gc.get_countries()
+    rows = [row for row, _ in select(gc)]
     used = {r[1] for r in rows}
     k = {iso: countries[iso]['name'] for iso in sorted(used) if iso in countries}
     dump = lambda v: json.dumps(v, separators=(',', ':'), ensure_ascii=False)

@@ -26,10 +26,10 @@ has its own link (`#currencies` opens the second one) and the browser's back but
 - **12 / 24-hour** display, pause/resume rotation, zoom buttons and touch support.
 - **Light and dark themes**, including a light-blue globe with pastel zones. Follows your system setting until you click
   the sun/moon button in the top right corner; it then remembers your choice.
-- **Languages:** English, Українська, Русский, Deutsch, Español and Français, chosen in the box in the top right corner (it
-  remembers your choice, and first follows your browser's language). Country and currency names, dates and month names come
-  from the browser, so they are translated too, and you can search a country by its name in your language. City names are
-  still shown as the city list has them (English).
+- **Languages:** English, Українська and Русский, chosen in the box in the top right corner (it remembers your choice, and
+  first follows your browser's language). Country and currency names, dates and month names come from the browser, so they are
+  translated too, and you can search a country by its name in your language. City names are translated as well once
+  `tools/build_city_names.py` has been run (until then they show in English); you can search a city by either name.
 - A plain message is shown when JavaScript is turned off.
 
 ### Currencies map
@@ -75,6 +75,7 @@ docker compose up -d                              # http://localhost:8080
 | `site/countries.js`, `site/cities.<hash>.json`, `site/currencies.<hash>.json`, `site/detail-N.<hash>.json` | Generated data. The hash in the name lets nginx cache them for a year |
 | `site/js/i18n.js`, `site/js/lang/*.js` | The languages: the texts of each one (`en.js` is the master list), plural forms, translated names |
 | `site/js/iso.js` | Generated: the ISO code of each country on the globe, so its name can be shown in the viewer's language |
+| `site/city-names-<lang>.<hash>.json` | Generated: the city names in Ukrainian and Russian, lined up with the rows of `cities.json` (`tools/build_city_names.py`) |
 | `site/rates.<hash>.json` | Generated: the day's exchange rates for the converter (`tools/build_rates.py`; refreshed daily by `.github/workflows/rates.yml`) |
 | `tools/` | Python scripts that generate that data |
 | `nginx/default.conf` | nginx config used by `docker-compose.yml` (gzip, cache headers) |
@@ -94,6 +95,8 @@ python3 tools/build_zones.py --detail    # zoomed-in outlines -> site/detail-1/2
 python3 tools/build_cities.py            # city search list   -> site/cities.<hash>.json
 python3 tools/build_currencies.py        # currency of each country, colours -> site/currencies.<hash>.json
 python3 tools/build_iso.py               # ISO code of each country (for translated names) -> site/js/iso.js
+python3 tools/build_city_names.py        # city names in uk and ru (downloads GeoNames' alternate names, ~190 MB, once) -> site/city-names-<lang>.<hash>.json
+python3 tools/build_city_names.py --cldr # the same without a download, for the ~230 zone cities only (Unicode CLDR via Babel)
 python3 tools/build_rates.py             # today's exchange rates (needs internet, no packages) -> site/rates.<hash>.json
 ```
 
@@ -111,7 +114,7 @@ ruff format tools            # format the Python tools (settings in pyproject.to
 ruff format --check tools    # check only
 
 node --test tests/*.test.mjs  # daylight-saving logic in site/js/tz.js, the language files, the converter's arithmetic (Node 18 or newer)
-python3 -m unittest discover tests  # borders in the zoomed-in data stay shared (about 30 s), currency data checks (needs shapely), the rates builder
+python3 -m unittest discover tests  # borders in the zoomed-in data stay shared (about 30 s), currency data checks (needs shapely), the rates and city-name builders
 ```
 
 `.editorconfig` covers the basics (UTF-8, LF, final newline) for any editor that supports it.
@@ -136,6 +139,8 @@ texts have `.one`/`.few`/`.many`/`.other` forms as the language needs them), the
   converter shows the source's name), with [fawazahmed0/currency-api](https://github.com/fawazahmed0/exchange-api) as a fallback
   source. Check each service's current terms before relying on it.
 - Translated country and currency names: the browser's own Unicode CLDR data (`Intl.DisplayNames`).
+- City names in Ukrainian and Russian: [GeoNames](https://www.geonames.org/) alternate names (CC BY 4.0), or the Unicode CLDR city
+  names for the zone cities.
 - Rendering: [d3-geo](https://github.com/d3/d3-geo) 3.1.1 (ISC license), bundled with the few functions the page uses as
   `site/d3-geo.min.js` (27 KB; rebuild with `npm install && npm run build` in `tools/d3-geo`).
 

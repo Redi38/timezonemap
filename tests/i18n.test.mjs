@@ -9,9 +9,9 @@ const ids = i18n.LANGS.map(l => l.id).filter(id => id !== 'en');
 const dicts = Object.fromEntries(await Promise.all(ids.map(async id => [id, (await import(`../site/js/lang/${id}.js`)).default])));
 const holes = s => (s.match(/\{\w+\}/g) || []).sort().join();
 const tags = s => (s.match(/<\/?[a-z]+>/g) || []).sort().join();
-const NEED = { uk: ['one', 'few', 'many', 'other'], ru: ['one', 'few', 'many', 'other'], de: ['one', 'other'], es: ['one', 'other'], fr: ['one', 'other'] };
+const NEED = { uk: ['one', 'few', 'many', 'other'], ru: ['one', 'few', 'many', 'other'] };
 
-test('there are at least four languages besides English', () => assert.ok(ids.length >= 4));
+test('every language has its plural forms listed here', () => assert.deepEqual(ids.sort(), Object.keys(NEED).sort()));
 
 for (const id of ids) {
     test(`${id}: same keys as English, nothing extra`, () => {
@@ -61,8 +61,9 @@ test('country and currency names come from the browser; English keeps the data n
     assert.match(i18n.currencyName('UAH'), /^Українська гривня$/i);
     assert.equal(i18n.currencyName('UAH')[0], 'У', 'starts with a capital');
     assert.equal(i18n.regionName('ZZ'), undefined, 'unknown code: no name, so the caller keeps the English one');
-    await i18n.setLang('de');
-    assert.equal(i18n.regionName('DE'), 'Deutschland');
+    await i18n.setLang('ru');
+    assert.equal(i18n.regionName('DE'), 'Германия');
+    assert.match(i18n.currencyName('EUR'), /^Евро$/i);
     await i18n.setLang('en');
     assert.equal(i18n.regionName('DE'), undefined);
     assert.equal(i18n.lang, 'en');
@@ -70,7 +71,7 @@ test('country and currency names come from the browser; English keeps the data n
 
 test('every country on the globe has a code the browser can name', async () => {
     const { ISO } = await import('../site/js/iso.js');
-    await i18n.setLang('fr');
+    await i18n.setLang('ru');
     const bad = Object.entries(ISO).filter(([, c]) => !i18n.regionName(c));
     await i18n.setLang('en');
     assert.deepEqual(bad, []);
